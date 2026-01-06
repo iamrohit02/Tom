@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Talking Rabbit</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <style>
+    /* =====================
+       Global & Reset
+    ====================== */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+      font-family: "Comic Sans MS", cursive, sans-serif;
+      background: #f093fb;
+    }
+    body {
+      -webkit-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+    }
+    :root {
+      --pink1: #ff69b4;
+      --pink2: #ff1493;
+      --purple1: #a78bfa;
+      --purple2: #8b5cf6;
+      --yellow1: #fbbf24;
+      --yellow2: #f59e0b;
+      --status-purple1: #a855f7;
+      --status-purple2: #7c3aed;
+    }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease-in-out;
+    }
+    .screen.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* =====================
+       Welcome Screen
+    ====================== */
+    #welcomeScreen {
+      background: linear-gradient(135deg, #f093fb, #f5576c);
+      flex-direction: column;
+      padding: 20px;
+      text-align: center;
+      color: #fff;
+    }
+    .welcome-inner {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      animation: fadeInScreen 0.7s ease-in-out;
+    }
+    .welcome-image {
+      width: 90%;
+      max-width: 400px;
+      border-radius: 30px;
+      border: 8px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      animation: floatImage 3s ease-in-out infinite;
+    }
+    .welcome-title {
+      font-size: 32px;
+      text-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      letter-spacing: 1px;
+    }
+    .welcome-play-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 40px;
+      font-size: 32px;
+      font-weight: bold;
+      text-transform: uppercase;
+      color: #fff;
+      border-radius: 60px;
+      border: 6px solid #ff1493;
+      background-image: linear-gradient(145deg, var(--pink1), var(--pink2));
+      cursor: pointer;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+      box-shadow:
+        0 10px 25px rgba(0,0,0,0.35),
+        inset 0 3px 0 rgba(255,255,255,0.6),
+        inset 0 -4px 0 rgba(0,0,0,0.25);
+      overflow: hidden;
+      animation: pulseButton 1.8s ease-in-out infinite;
+    }
+    .welcome-play-btn::before {
+      content: "";
+      position: absolute;
+      top: 8%;
+      left: -30%;
+      width: 60%;
+      height: 40%;
+      background: linear-gradient(to right, rgba(255,255,255,0.8), transparent);
+      transform: skewX(-25deg);
+      opacity: 0.8;
+      pointer-events: none;
+    }
+    .welcome-play-btn:active {
+      transform: scale(0.97);
+      box-shadow:
+        0 6px 15px rgba(0,0,0,0.35),
+        inset 0 3px 0 rgba(0,0,0,0.35);
+    }
+    .play-icon {
+      margin-right: 10px;
+    }
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      background: rgba(255,255,255,0.6);
+      animation: rippleAnim 0.6s ease-out;
+      pointer-events: none;
+    }
+
+    /* =====================
+       Main App Screen
+    ====================== */
+    #appScreen {
+      background: linear-gradient(135deg, #a8edea, #fed6e3);
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: stretch;
+    }
+    .video-container {
+      position: relative;
+      flex: 1 1 auto;
+      overflow: hidden;
+    }
+    .video-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.4s ease-in-out;
+      background: linear-gradient(135deg, #a8edea, #fed6e3);
+    }
+    .video-layer.active {
+      opacity: 1;
+    }
+
+    /* Tap zones */
+    .tap-zone {
+      position: absolute;
+      transform: translateX(-50%);
+      z-index: 5;
+    }
+    .tap-head {
+      top: 8%;
+      left: 50%;
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+    }
+    .tap-body {
+      top: 40%;
+      left: 50%;
+      width: 180px;
+      height: 200px;
+      border-radius: 50% / 60%;
+    }
+    .tap-feet {
+      bottom: 10%;
+      left: 50%;
+      width: 200px;
+      height: 100px;
+      border-radius: 50% / 70%;
+    }
+    .tap-zone-inner {
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      /* invisible but tappable */
+    }
+
+    /* Status badge */
+    .status-badge {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      background: linear-gradient(135deg, var(--status-purple1), var(--status-purple2));
+      color: #fff;
+      border-radius: 999px;
+      font-size: 16px;
+      box-shadow:
+        0 4px 18px rgba(0,0,0,0.35),
+        inset 0 2px 0 rgba(255,255,255,0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+      z-index: 8;
+    }
+    .status-badge.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Control panel */
+    .controls {
+      position: relative;
+      z-index: 6;
+      padding: 12px 18px 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 32px;
+    }
+    .control-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      border: 6px solid rgba(0,0,0,0.15);
+      color: #fff;
+      cursor: pointer;
+      box-shadow:
+        0 8px 20px rgba(0,0,0,0.35),
+        inset 0 3px 0 rgba(255,255,255,0.6),
+        inset 0 -4px 0 rgba(0,0,0,0.25);
+      font-size: 34px;
+      flex-shrink: 0;
+      transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+    }
+    .control-btn:active {
+      transform: scale(0.96);
+      box-shadow:
+        0 6px 14px rgba(0,0,0,0.35),
+        inset 0 3px 0 rgba(0,0,0,0.35);
+    }
+    .btn-laugh {
+      width: 80px;
+      height: 80px;
+      background-image: linear-gradient(145deg, var(--yellow1), var(--yellow2));
+      border-color: #f59e0b;
+    }
+    .btn-mic {
+      width: 90px;
+      height: 90px;
+      background-image: linear-gradient(145deg, var(--pink1), var(--pink2));
+      border-color: #ff1493;
+    }
+    .btn-music {
+      width: 80px;
+      height: 80px;
+      background-image: linear-gradient(145deg, var(--purple1), var(--purple2));
+      border-color: #8b5cf6;
+    }
+
+    /* Mic icon */
+    .btn-mic-icon {
+      position: relative;
+      width: 24px;
+      height: 36px;
+      border-radius: 12px;
+      border: 3px solid #fff;
+      border-bottom: none;
+    }
+    .btn-mic-icon::before {
+      content: "";
+      position: absolute;
+      inset: 4px 4px 10px 4px;
+      border-radius: 10px;
+      background: #fff;
+    }
+    .btn-mic-icon::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -10px;
+      width: 18px;
+      height: 18px;
+      border-radius: 0 0 12px 12px;
+      border: 3px solid #fff;
+      border-top: none;
+      transform: translateX(-50%);
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.3);
+    }
+    .btn-mic-stem {
+      position: absolute;
+      left: 50%;
+      bottom: -16px;
+      width: 4px;
+      height: 10px;
+      background: #fff;
+      transform: translateX(-50%);
+    }
+    .btn-mic-base {
+      position: absolute;
+      left: 50%;
+      bottom: -20px;
+      width: 18px;
+      height: 4px;
+      background: #fff;
+      border-radius: 10px;
+      transform: translateX(-50%);
+    }
+
+    /* Mic states */
+    .btn-mic.listening {
+      background-image: linear-gradient(145deg, #c4b5fd, #a855f7);
+      animation: pulseListening 1.3s ease-in-out infinite;
+    }
+    .btn-mic.talking {
+      background-image: linear-gradient(145deg, #fde68a, #facc15);
+      animation: glowTalking 1.1s ease-in-out infinite;
+      box-shadow:
+        0 0 18px rgba(250,204,21,0.8),
+        0 8px 24px rgba(0,0,0,0.35),
+        inset 0 3px 0 rgba(255,255,255,0.7);
+    }
+
+    /* Particles */
+    .emoji-particle {
+      position: absolute;
+      font-size: 26px;
+      pointer-events: none;
+      animation: particleUp 1.5s ease-in-out forwards;
+      z-index: 9;
+    }
+
+    /* Falling emojis */
+    .falling-emoji {
+      position: fixed;
+      top: -40px;
+      font-size: 34px;
+      pointer-events: none;
+      animation: fallingEmoji 4s ease-in-out forwards;
+      z-index: 9;
+    }
+
+    /* Shake effect host */
+    .shake {
+      animation: shakeAnim 0.5s ease-in-out;
+    }
+
+    /* =====================
+       Exit Dialog
+    ====================== */
+    .exit-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease-in-out;
+      z-index: 20;
+    }
+    .exit-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .exit-dialog {
+      width: 80%;
+      max-width: 360px;
+      background: linear-gradient(145deg, #a855f7, #ec4899);
+      border-radius: 24px;
+      padding: 20px 18px 18px;
+      color: #fff;
+      text-align: center;
+      box-shadow:
+        0 14px 30px rgba(0,0,0,0.6),
+        inset 0 3px 0 rgba(255,255,255,0.4);
+      border: 5px solid #7c3aed;
+      animation: fadeInScreen 0.3s ease-in-out;
+    }
+    .exit-title {
+      font-size: 22px;
+      margin-bottom: 16px;
+      text-shadow: 0 3px 8px rgba(0,0,0,0.4);
+    }
+    .exit-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      margin-top: 8px;
+    }
+    .exit-btn {
+      flex: 1 1 auto;
+      padding: 10px 0;
+      border-radius: 18px;
+      border: 0;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      color: #fff;
+      box-shadow:
+        0 6px 12px rgba(0,0,0,0.4),
+        inset 0 3px 0 rgba(255,255,255,0.5);
+    }
+    .exit-yes {
+      background-image: linear-gradient(145deg, #fb7185, #ec4899);
+      border-bottom: 5px solid #be123c;
+    }
+    .exit-no {
+      background-image: linear-gradient(145deg, #22d3ee, #06b6d4);
+      border-bottom: 5px solid #0369a1;
+    }
+
+    /* =====================
+       Keyframes
+    ====================== */
+    @keyframes floatImage {
+      0% { transform: translateY(0); }
+      50% { transform: translateY(-14px); }
+      100% { transform: translateY(0); }
+    }
+    @keyframes pulseButton {
+      0%, 100% { transform: scale(1); box-shadow: 0 10px 25px rgba(0,0,0,0.35), inset 0 3px 0 rgba(255,255,255,0.6), inset 0 -4px 0 rgba(0,0,0,0.25); }
+      50% { transform: scale(1.08); box-shadow: 0 14px 30px rgba(255,255,255,0.35), inset 0 4px 0 rgba(255,255,255,0.8), inset 0 -4px 0 rgba(0,0,0,0.25); }
+    }
+    @keyframes rippleAnim {
+      to {
+        transform: scale(3.5);
+        opacity: 0;
+      }
+    }
+    @keyframes fadeInScreen {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes particleUp {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(-60px) scale(0.8); opacity: 0; }
+    }
+    @keyframes fallingEmoji {
+      0% { transform: translateY(-40px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(110vh) rotate(200deg); opacity: 0; }
+    }
+    @keyframes shakeAnim {
+      0% { transform: translateX(0) rotate(0deg); }
+      20% { transform: translateX(-6px) rotate(-3deg); }
+      40% { transform: translateX(6px) rotate(3deg); }
+      60% { transform: translateX(-4px) rotate(-2deg); }
+      80% { transform: translateX(4px) rotate(2deg); }
+      100% { transform: translateX(0) rotate(0deg); }
+    }
+    @keyframes pulseListening {
+      0%, 100% { transform: scale(1); box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+      50% { transform: scale(1.08); box-shadow: 0 0 18px rgba(129,140,248,0.9); }
+    }
+    @keyframes glowTalking {
+      0%, 100% { box-shadow: 0 0 18px rgba(250,204,21,0.7), 0 8px 24px rgba(0,0,0,0.35); }
+      50% { box-shadow: 0 0 28px rgba(251,191,36,1), 0 10px 28px rgba(0,0,0,0.45); }
+    }
+
+    /* =====================
+       Responsive
+    ====================== */
+    @media (max-width: 600px) {
+      .controls {
+        gap: 25px;
+      }
+      .welcome-image {
+        max-width: 320px;
+      }
+      .btn-laugh,
+      .btn-music {
+        width: 70px;
+        height: 70px;
+      }
+      .btn-mic {
+        width: 80px;
+        height: 80px;
+      }
+    }
+    @media (max-width: 400px) {
+      .welcome-image {
+        max-width: 280px;
+      }
+      .btn-laugh,
+      .btn-music {
+        width: 60px;
+        height: 60px;
+      }
+      .btn-mic {
+        width: 70px;
+        height: 70px;
+      }
+      .controls {
+        gap: 25px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- =====================
+       Welcome Screen
+  ====================== -->
+  <div id="welcomeScreen" class="screen active">
+    <div class="welcome-inner">
+      <img src="tom_welcome.jpg" alt="Talking Rabbit" class="welcome-image" />
+      <div class="welcome-title">Talking Rabbit</div>
+      <button id="welcomePlayBtn" class="welcome-play-btn">
+        <span class="play-icon">▶</span> Play
+      </button>
+    </div>
+  </div>
+
+  <!-- =====================
+       Main App Screen
+  ====================== -->
+  <div id="appScreen" class="screen">
+    <div class="video-container" id="videoContainer">
+      <!-- Status badge -->
+      <div id="statusBadge" class="status-badge">Ready!</div>
+
+      <!-- Videos -->
+      <video id="videoIdle" class="video-layer active" playsinline muted preload="auto" loop></video>
+      <video id="videoListening" class="video-layer" playsinline muted preload="auto"></video>
+      <video id="videoTalking" class="video-layer" playsinline muted preload="auto"></video>
+      <video id="videoLaughing" class="video-layer" playsinline muted preload="auto" loop></video>
+      <video id="videoMusic" class="video-layer" playsinline muted preload="auto" loop></video>
+
+      <!-- Tap zones -->
+      <div class="tap-zone tap-head">
+        <div class="tap-zone-inner" data-zone="head"></div>
+      </div>
+      <div class="tap-zone tap-body">
+        <div class="tap-zone-inner" data-zone="body"></div>
+      </div>
+      <div class="tap-zone tap-feet">
+        <div class="tap-zone-inner" data-zone="feet"></div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button id="btnLaugh" class="control-btn btn-laugh" aria-label="Laugh Button">😄</button>
+      <button id="btnMic" class="control-btn btn-mic" aria-label="Mic Button">
+        <div class="btn-mic-icon"></div>
+        <div class="btn-mic-stem"></div>
+        <div class="btn-mic-base"></div>
+      </button>
+      <button id="btnMusic" class="control-btn btn-music" aria-label="Music Button">🎵</button>
+    </div>
+  </div>
+
+  <!-- =====================
+       Hidden Audio Elements
+  ====================== -->
+  <audio id="laughAudio" preload="auto"></audio>
+  <audio id="musicAudio" preload="auto"></audio>
+
+  <!-- =====================
+       Exit Dialog
+  ====================== -->
+  <div id="exitOverlay" class="exit-overlay">
+    <div class="exit-dialog">
+      <div class="exit-title">Do you want to exit?</div>
+      <div class="exit-buttons">
+        <button class="exit-btn exit-yes" id="exitYesBtn">Yes</button>
+        <button class="exit-btn exit-no" id="exitNoBtn">No</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================
+       App State
+    ====================== */
+    const AppState = {
+      WELCOME: "WELCOME",
+      IDLE: "IDLE",
+      LISTENING: "LISTENING",
+      TALKING: "TALKING",
+      LAUGHING: "LAUGHING",
+      MUSIC: "MUSIC"
+    };
+
+    let currentState = AppState.WELCOME;
+
+    /* =====================
+       DOM Elements
+    ====================== */
+    const welcomeScreen = document.getElementById("welcomeScreen");
+    const appScreen = document.getElementById("appScreen");
+    const welcomePlayBtn = document.getElementById("welcomePlayBtn");
+
+    const videoIdle = document.getElementById("videoIdle");
+    const videoListening = document.getElementById("videoListening");
+    const videoTalking = document.getElementById("videoTalking");
+    const videoLaughing = document.getElementById("videoLaughing");
+    const videoMusic = document.getElementById("videoMusic");
+    const videoContainer = document.getElementById("videoContainer");
+
+    const statusBadge = document.getElementById("statusBadge");
+
+    const btnLaugh = document.getElementById("btnLaugh");
+    const btnMic = document.getElementById("btnMic");
+    const btnMusic = document.getElementById("btnMusic");
+
+    const laughAudioEl = document.getElementById("laughAudio");
+    const musicAudioEl = document.getElementById("musicAudio");
+
+    const exitOverlay = document.getElementById("exitOverlay");
+    const exitYesBtn = document.getElementById("exitYesBtn");
+    const exitNoBtn = document.getElementById("exitNoBtn");
+
+    const emojiParticles = ["⭐","💖","✨","🌟","💥","❤️","💙","💚","💛","💜"];
+    const tapMessages = [
+      "Hehe! That tickles!",
+      "Ha ha ha!",
+      "Stop it! Haha!",
+      "That’s funny!",
+      "Again, again!"
+    ];
+
+    let isTransitioning = false;
+    let laughPlayCount = 0;
+    let musicPlayCount = 0;
+
+    /* =====================
+       Media Setup
+    ====================== */
+    videoIdle.src = "tom_standing.mp4";
+    videoListening.src = "tom_listing.mp4";
+    videoTalking.src = "tom_talking.mp4";
+    videoLaughing.src = "laughing.mp4";
+    videoMusic.src = "music.mp4";
+    laughAudioEl.src = "laughing.wav";
+    musicAudioEl.src = "music.wav";
+
+    [videoIdle, videoListening, videoTalking, videoLaughing, videoMusic].forEach(v => {
+      v.addEventListener("error", () => {
+        showStatus("Video error. Please check files.");
+      });
+    });
+
+    [laughAudioEl, musicAudioEl].forEach(a => {
+      a.addEventListener("error", () => {
+        showStatus("Audio error. Please check files.");
+      });
+    });
+
+    /* =====================
+       State Management
+    ====================== */
+    function setState(newState) {
+      if (isTransitioning || currentState === newState) return;
+      currentState = newState;
+      updateVideosForState(newState);
+    }
+
+    function updateVideosForState(state) {
+      [videoIdle, videoListening, videoTalking, videoLaughing, videoMusic].forEach(v => {
+        v.classList.remove("active");
+      });
+
+      switch (state) {
+        case AppState.IDLE:
+        case AppState.WELCOME:
+          videoIdle.classList.add("active");
+          tryPlay(videoIdle);
+          break;
+        case AppState.LISTENING:
+          videoListening.classList.add("active");
+          tryPlay(videoListening);
+          break;
+        case AppState.TALKING:
+          videoTalking.classList.add("active");
+          tryPlay(videoTalking);
+          break;
+        case AppState.LAUGHING:
+          videoLaughing.classList.add("active");
+          tryPlay(videoLaughing);
+          break;
+        case AppState.MUSIC:
+          videoMusic.classList.add("active");
+          tryPlay(videoMusic);
+          break;
+      }
+    }
+
+    function tryPlay(video) {
+      if (!video) return;
+      const p = video.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          // Autoplay likely blocked; will play when user interacts further
+        });
+      }
+    }
+
+    /* =====================
+       Welcome Screen Logic
+    ====================== */
+    welcomePlayBtn.addEventListener("click", (e) => {
+      createRipple(e);
+      vibrate(40);
+      goToMainScreen();
+    });
+
+    function goToMainScreen() {
+      if (currentState !== AppState.WELCOME) return;
+      history.pushState({ screen: "app" }, "", location.href);
+      showScreen(appScreen);
+      hideScreen(welcomeScreen);
+      setState(AppState.IDLE);
+      showStatus("Say hi to Rabbit!");
+    }
+
+    function showScreen(el) {
+      el.classList.add("active");
+    }
+    function hideScreen(el) {
+      el.classList.remove("active");
+    }
+
+    /* =====================
+       Status Badge
+    ====================== */
+    let statusTimeout;
+    function showStatus(text, duration = 2000) {
+      if (!text) return;
+      statusBadge.textContent = text;
+      statusBadge.classList.add("visible");
+      if (statusTimeout) clearTimeout(statusTimeout);
+      statusTimeout = setTimeout(() => {
+        statusBadge.classList.remove("visible");
+      }, duration);
+    }
+
+    /* =====================
+       Tap Zones
+    ====================== */
+    document.querySelectorAll(".tap-zone-inner").forEach(zone => {
+      zone.addEventListener("click", (e) => handleTapZone(e, zone.dataset.zone));
+      zone.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        handleTapZone(e, zone.dataset.zone);
+      }, { passive: false });
+    });
+
+    function handleTapZone(event, zoneName) {
+      vibrate(25);
+      triggerShake();
+      createTapParticles(event);
+      const msg = tapMessages[Math.floor(Math.random() * tapMessages.length)];
+      showStatus(msg);
+    }
+
+    function triggerShake() {
+      videoContainer.classList.add("shake");
+      setTimeout(() => videoContainer.classList.remove("shake"), 500);
+    }
+
+    function createTapParticles(event) {
+      const rect = videoContainer.getBoundingClientRect();
+      const x = ("touches" in event && event.touches.length)
+        ? event.touches[0].clientX
+        : event.clientX;
+      const y = ("touches" in event && event.touches.length)
+        ? event.touches[0].clientY
+        : event.clientY;
+
+      for (let i = 0; i < 6; i++) {
+        const span = document.createElement("span");
+        span.className = "emoji-particle";
+        span.textContent = emojiParticles[Math.floor(Math.random() * emojiParticles.length)];
+        span.style.left = (x - rect.left + (Math.random() * 40 - 20)) + "px";
+        span.style.top = (y - rect.top + (Math.random() * 20 - 10)) + "px";
+        span.style.animationDelay = (Math.random() * 0.2) + "s";
+        videoContainer.appendChild(span);
+        setTimeout(() => span.remove(), 1600);
+      }
+    }
+
+    /* =====================
+       Falling Emojis
+    ====================== */
+    function spawnFallingEmojis(emojiChar) {
+      for (let i = 0; i < 15; i++) {
+        const span = document.createElement("span");
+        span.className = "falling-emoji";
+        span.textContent = emojiChar;
+        span.style.left = Math.random() * 100 + "vw";
+        span.style.animationDelay = (Math.random() * 0.8) + "s";
+        document.body.appendChild(span);
+        setTimeout(() => span.remove(), 4200);
+      }
+    }
+
+    /* =====================
+       Ripple Effect
+    ====================== */
+    function createRipple(e) {
+      const target = e.currentTarget;
+      const rect = target.getBoundingClientRect();
+      const ripple = document.createElement("span");
+      ripple.className = "ripple";
+      const size = Math.max(rect.width, rect.height);
+      ripple.style.width = ripple.style.height = size + "px";
+      const x = (("touches" in e && e.touches.length) ? e.touches[0].clientX : e.clientX) - rect.left - size / 2;
+      const y = (("touches" in e && e.touches.length) ? e.touches[0].clientY : e.clientY) - rect.top - size / 2;
+      ripple.style.left = x + "px";
+      ripple.style.top = y + "px";
+      target.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 650);
+    }
+
+    /* =====================
+       Controls: Laugh
+    ====================== */
+    btnLaugh.addEventListener("click", (e) => {
+      createRippleLikeControl(e, btnLaugh);
+      if (currentState === AppState.LISTENING || currentState === AppState.TALKING) return;
+      vibrate(40);
+      startLaughSequence();
+    });
+
+    function startLaughSequence() {
+      setState(AppState.LAUGHING);
+      showStatus("Ha ha ha ha!", 2500);
+      spawnFallingEmojis("😂");
+      laughPlayCount = 0;
+      laughAudioEl.currentTime = 0;
+      playLaughAudioLoop();
+    }
+
+    function playLaughAudioLoop() {
+      laughAudioEl.playbackRate = 1;
+      const p = laughAudioEl.play();
+      if (p && typeof p.catch === "function") p.catch(()=>{});
+    }
+
+    laughAudioEl.addEventListener("ended", () => {
+      laughPlayCount++;
+      if (laughPlayCount < 2) {
+        playLaughAudioLoop();
+      } else {
+        laughPlayCount = 0;
+        setState(AppState.IDLE);
+      }
+    });
+
+    /* =====================
+       Controls: Music
+    ====================== */
+    btnMusic.addEventListener("click", (e) => {
+      createRippleLikeControl(e, btnMusic);
+      if (currentState === AppState.LISTENING || currentState === AppState.TALKING) return;
+      vibrate(40);
+      startMusicSequence();
+    });
+
+    function startMusicSequence() {
+      setState(AppState.MUSIC);
+      showStatus("Let's dance!", 2500);
+      spawnFallingEmojis("🎵");
+      musicPlayCount = 0;
+      musicAudioEl.currentTime = 0;
+      playMusicAudioLoop();
+    }
+
+    function playMusicAudioLoop() {
+      musicAudioEl.playbackRate = 1;
+      const p = musicAudioEl.play();
+      if (p && typeof p.catch === "function") p.catch(()=>{});
+    }
+
+    musicAudioEl.addEventListener("ended", () => {
+      musicPlayCount++;
+      if (musicPlayCount < 2) {
+        playMusicAudioLoop();
+      } else {
+        musicPlayCount = 0;
+        setState(AppState.IDLE);
+      }
+    });
+
+    /* =====================
+       Controls: Mic / Recording
+    ====================== */
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let audioContext = null;
+    let micStream = null;
+
+    btnMic.addEventListener("click", (e) => {
+      createRippleLikeControl(e, btnMic);
+      vibrate(50);
+      if (currentState === AppState.LISTENING || currentState === AppState.TALKING) return;
+      startListening();
+    });
+
+    async function startListening() {
+      try {
+        await initAudioContext();
+        const constraints = {
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        };
+        micStream = await navigator.mediaDevices.getUserMedia(constraints);
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(micStream);
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0) recordedChunks.push(e.data);
+        };
+        mediaRecorder.onstop = handleRecordingStop;
+
+        setState(AppState.LISTENING);
+        btnMic.classList.add("listening");
+        showStatus("Listening...", 6000);
+
+        mediaRecorder.start();
+        setTimeout(() => {
+          if (mediaRecorder && mediaRecorder.state === "recording") {
+            mediaRecorder.stop();
+          }
+        }, 5000);
+      } catch (err) {
+        showStatus("Mic access blocked.");
+        setState(AppState.IDLE);
+      }
+    }
+
+    async function handleRecordingStop() {
+      cleanupStream();
+      btnMic.classList.remove("listening");
+      if (!recordedChunks.length) {
+        setState(AppState.IDLE);
+        return;
+      }
+      const blob = new Blob(recordedChunks, { type: "audio/webm" });
+      const arrayBuffer = await blob.arrayBuffer();
+      try {
+        const buffer = await audioContext.decodeAudioData(arrayBuffer);
+        playBackWithPitch(buffer);
+      } catch (e) {
+        setState(AppState.IDLE);
+      }
+    }
+
+    async function initAudioContext() {
+      if (!audioContext) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioContext = new AudioCtx();
+      }
+      if (audioContext.state === "suspended") {
+        await audioContext.resume();
+      }
+    }
+
+    function playBackWithPitch(audioBuffer) {
+      setState(AppState.TALKING);
+      btnMic.classList.add("talking");
+      showStatus("Rabbit speaking...", 4000);
+
+      const source = audioContext.createBufferSource();
+      source.buffer = audioBuffer;
+      // Simple pitch shift using playbackRate 1.5x (also speeds up, acceptable for this app) [web:4][web:7]
+      source.playbackRate.value = 1.5;
+      source.connect(audioContext.destination);
+      source.start(0);
+      source.onended = () => {
+        btnMic.classList.remove("talking");
+        setState(AppState.IDLE);
+      };
+    }
+
+    function cleanupStream() {
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+    }
+
+    /* =====================
+       Utility: Vibrate
+    ====================== */
+    function vibrate(ms) {
+      if (navigator.vibrate) {
+        navigator.vibrate(ms);
+      }
+    }
+
+    /* =====================
+       Prevent Double-tap Zoom
+    ====================== */
+    let lastTouchEnd = 0;
+    document.addEventListener("touchend", function (event) {
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) {
+        event.preventDefault();
+      }
+      lastTouchEnd = now;
+    }, { passive: false });
+
+    function createRippleLikeControl(e, btn) {
+      const rect = btn.getBoundingClientRect();
+      const ripple = document.createElement("span");
+      ripple.className = "ripple";
+      const size = Math.max(rect.width, rect.height);
+      ripple.style.width = ripple.style.height = size + "px";
+      const x = (("touches" in e && e.touches && e.touches.length) ? e.touches[0].clientX : e.clientX) - rect.left - size / 2;
+      const y = (("touches" in e && e.touches && e.touches.length) ? e.touches[0].clientY : e.clientY) - rect.top - size / 2;
+      ripple.style.left = x + "px";
+      ripple.style.top = y + "px";
+      btn.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 650);
+    }
+
+    /* =====================
+       History & Back Button
+    ====================== */
+    // Initial state for welcome
+    history.replaceState({ screen: "welcome" }, "", location.href);
+
+    window.addEventListener("popstate", (event) => {
+      if (exitOverlay.classList.contains("visible")) {
+        hideExitDialog();
+        return;
+      }
+      // If going back from app to welcome, show exit dialog instead of leaving
+      if (currentState !== AppState.WELCOME) {
+        showExitDialog();
+        // push state back so that back button again will re-trigger dialog if needed
+        history.pushState({ screen: "app" }, "", location.href);
+      }
+    });
+
+    function showExitDialog() {
+      exitOverlay.classList.add("visible");
+      vibrate(20);
+    }
+
+    function hideExitDialog() {
+      exitOverlay.classList.remove("visible");
+    }
+
+    exitYesBtn.addEventListener("click", () => {
+      vibrate(30);
+      hideExitDialog();
+      // Return to welcome screen
+      showScreen(welcomeScreen);
+      hideScreen(appScreen);
+      setState(AppState.WELCOME);
+      history.replaceState({ screen: "welcome" }, "", location.href);
+    });
+
+    exitNoBtn.addEventListener("click", () => {
+      vibrate(10);
+      hideExitDialog();
+    });
+
+    // Android back button (Cordova-like environments)
+    document.addEventListener("backbutton", (e) => {
+      e.preventDefault();
+      if (currentState !== AppState.WELCOME) {
+        showExitDialog();
+      }
+    }, false);
+
+    /* =====================
+       Initial Autoplay Attempt
+    ====================== */
+    document.addEventListener("DOMContentLoaded", () => {
+      // try to start idle muted loop for smoother transitions
+      tryPlay(videoIdle);
+    });
+  </script>
+</body>
+</html>
